@@ -1,0 +1,63 @@
+# Entorno y secretos (NUNCA subir al repositorio)
+.env
+.env.*
+!.env.example
+.env.testing
+.env.backup
+.env.production
+.env.local
+/auth.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Documento académico con datos personales
+F-DC-124.doc
+F-DC-124.*
+
+# Respaldos y bases de datos locales
+*.sql
+*.sql.gz
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+/backups/
+/database/*.sqlite*
+
+# Logs y archivos temporales
+*.log
+/storage/logs/*
+!/storage/logs/.gitignore
+/storage/*.key
+/storage/pail
+
+# Dependencias y artefactos compilados
+/vendor
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+
+# Cachés de pruebas y herramientas
+.phpunit.result.cache
+/.phpunit.cache
+.phpactor.json
+_ide_helper.php
+_ide_helper_models.php
+.phpstorm.meta.php
+
+# Editores, IDEs y sistema operativo
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.vscode
+/.zed
+.DS_Store
+Thumbs.db
+Homestead.json
+Homestead.yaml

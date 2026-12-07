@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Property extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    public const SQFT_TO_SQM = 0.09290304;
+
+    protected $fillable = [
+        'address',
+        'city',
+        'state',
+        'zip_code',
+        'listing_price',
+        'offer_price',
+        'arv',
+        'annual_taxes',
+        'debt_amount',
+        'area_value',
+        'area_unit',
+        'area_sqm',
+        'bedrooms',
+        'bathrooms',
+        'garage',
+        'property_condition',
+        'original_description',
+        'listing_url',
+        'negotiation_status_id',
+        'analyst_notes',
+        'assigned_user_id',
+        'created_by',
+        'updated_by',
+        'version',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'listing_price' => 'decimal:2',
+            'offer_price' => 'decimal:2',
+            'arv' => 'decimal:2',
+            'annual_taxes' => 'decimal:2',
+            'debt_amount' => 'decimal:2',
+            'area_value' => 'decimal:2',
+            'area_sqm' => 'decimal:2',
+            'bathrooms' => 'decimal:1',
+            'bedrooms' => 'integer',
+            'version' => 'integer',
+        ];
+    }
+
+    public static function computeAreaSqm(?float $value, string $unit = 'sqft'): ?float
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return $unit === 'sqm'
+            ? round($value, 2)
+            : round($value * self::SQFT_TO_SQM, 2);
+    }
+
+    public function scopeActivePortfolio(Builder $query): Builder
+    {
+        return $query->whereNull('properties.deleted_at')
+            ->whereHas('negotiationStatus', fn (Builder $statusQuery) => $statusQuery
+                ->where('is_terminal', false)
+                ->whereNotIn('slug', ['cerrada', 'descartada', 'archivada']));
+    }
+
+    public function getArvListingDifferenceAttribute(): ?float
+    {
+        return $this->arv === null || $this->listing_price === null
+            ? null
+            : round((float) $this->arv - (float) $this->listing_price, 2);
+    }
+
+    public function getArvListingDifferencePctAttribute(): ?float
+    {
+        return $this->arv_listing_difference === null || (float) $this->listing_price === 0.0
+            ? null
+            : round($this->arv_listing_difference / (float) $this->listing_price * 100, 2);
+    }
+
+    public function negotiationStatus(): BelongsTo
+    {
+        return $this->belongsTo(NegotiationStatus::class);
+    }
+
+    public function assignedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_user_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function updater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function comparables(): HasMany
+    {
+        return $this->hasMany(Comparable::class);
+    }
+
+    public function images(): HasMany
+    {
+        return $this->hasMany(PropertyImage::class)->orderByDesc('is_cover')->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function coverImage(): HasOne
+    {
+        return $this->hasOne(PropertyImage::class)->where('is_cover', true);
+    }
+
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(PropertyStatusHistory::class)->orderByDesc('changed_at');
+    }
+
+    public function aiExtractions(): HasMany
+    {
+        return $this->hasMany(AiExtraction::class)->latest();
+    }
+
+    public function getFullAddressAttribute(): string
+    {
+        return trim("{$this->address}, {$this->city}, {$this->state} {$this->zip_code}");
+    }
+}

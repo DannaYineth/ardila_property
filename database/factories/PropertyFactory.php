@@ -20,10 +20,9 @@ class PropertyFactory extends Factory
         $listingPrice = fake()->numberBetween(165000, 460000);
 
         return [
-            'address' => fake()->buildingNumber().' '.fake()->streetName(),
-            'city' => 'Minneapolis',
-            'state' => 'MN',
-            'zip_code' => fake()->randomElement(['55403', '55404', '55406', '55407', '55408', '55411', '55417', '55418']),
+            // Formato Zillow; el número es único para no chocar con la detección de duplicados.
+            'address' => fake()->unique()->numberBetween(100, 99999).' '.fake()->streetName()
+                .', Minneapolis, MN '.fake()->randomElement(['55403', '55404', '55406', '55407', '55408', '55411', '55417', '55418']),
             'listing_price' => $listingPrice,
             'offer_price' => round($listingPrice * 0.86, 2),
             'arv' => round($listingPrice * 1.22, 2),

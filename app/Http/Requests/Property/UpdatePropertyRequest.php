@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Property;
 
+use App\Models\Property;
+use App\Rules\UniquePropertyAddress;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePropertyRequest extends FormRequest
@@ -11,14 +13,18 @@ class UpdatePropertyRequest extends FormRequest
         return $this->user()?->is_active ?? false;
     }
 
+    private function currentPropertyId(): ?int
+    {
+        $property = $this->route('property');
+
+        return $property instanceof Property ? $property->id : (is_numeric($property) ? (int) $property : null);
+    }
+
     public function rules(): array
     {
         return [
             'version' => ['required', 'integer', 'min:1'],
-            'address' => ['required', 'string', 'max:255'],
-            'city' => ['required', 'string', 'max:100'],
-            'state' => ['required', 'string', 'max:50'],
-            'zip_code' => ['nullable', 'string', 'max:20'],
+            'address' => ['required', 'string', 'max:255', new UniquePropertyAddress($this->currentPropertyId())],
             'listing_price' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
             'offer_price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
             'arv' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],

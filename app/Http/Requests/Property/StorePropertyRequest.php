@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Property;
 
+use App\Rules\UniquePropertyAddress;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StorePropertyRequest extends FormRequest
@@ -14,10 +15,7 @@ class StorePropertyRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'address' => ['required', 'string', 'max:255'],
-            'city' => ['required', 'string', 'max:100'],
-            'state' => ['required', 'string', 'max:50'],
-            'zip_code' => ['nullable', 'string', 'max:20'],
+            'address' => ['required', 'string', 'max:255', new UniquePropertyAddress],
             'listing_price' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
             'offer_price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
             'arv' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],

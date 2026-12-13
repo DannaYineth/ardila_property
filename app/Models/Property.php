@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Support\AddressNormalizer;
 
 class Property extends Model
 {
@@ -18,9 +19,7 @@ class Property extends Model
 
     protected $fillable = [
         'address',
-        'city',
-        'state',
-        'zip_code',
+        'address_key',
         'listing_price',
         'offer_price',
         'arv',
@@ -57,6 +56,26 @@ class Property extends Model
             'bedrooms' => 'integer',
             'version' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Mantiene al día la clave de comparación cada vez que cambia la dirección.
+        static::saving(function (Property $property): void {
+            if ($property->isDirty('address') || empty($property->address_key)) {
+                $property->address_key = AddressNormalizer::key($property->address);
+            }
+        });
+    }
+
+    /** Busca una propiedad con esa clave de dirección, incluidas las archivadas. */
+    public static function findByAddressKey(string $key, ?int $ignoreId = null): ?self
+    {
+        return static::withTrashed()
+            ->with('negotiationStatus')
+            ->where('address_key', $key)
+            ->when($ignoreId, fn (Builder $query) => $query->where('id', '!=', $ignoreId))
+            ->first();
     }
 
     public static function computeAreaSqm(?float $value, string $unit = 'sqft'): ?float
@@ -139,6 +158,6 @@ class Property extends Model
 
     public function getFullAddressAttribute(): string
     {
-        return trim("{$this->address}, {$this->city}, {$this->state} {$this->zip_code}");
+        return trim((string) $this->address);
     }
 }

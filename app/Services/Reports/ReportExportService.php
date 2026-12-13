@@ -20,7 +20,7 @@ class ReportExportService
             fwrite($handle, "\xEF\xBB\xBF");
 
             $this->writeCsvRow($handle, [
-                'ID', 'Dirección', 'Ciudad', 'Estado', 'Código Postal',
+                'ID', 'Dirección',
                 'Precio Publicado (USD)', 'Oferta (USD)', 'ARV (USD)', 'Impuestos (USD)', 'Deuda (USD)',
                 'Área Original', 'Unidad', 'Área (m²)', 'Dormitorios', 'Baños',
                 'Garaje', 'Condición', 'Estado Negociación', 'Comparables', 'Responsable', 'Fecha Registro',
@@ -30,9 +30,6 @@ class ReportExportService
                 $this->writeCsvRow($handle, [
                     $p->id,
                     $p->address,
-                    $p->city,
-                    $p->state,
-                    $p->zip_code,
                     $p->listing_price,
                     $p->offer_price,
                     $p->arv,

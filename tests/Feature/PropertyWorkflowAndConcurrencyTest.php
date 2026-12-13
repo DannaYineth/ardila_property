@@ -31,9 +31,6 @@ class PropertyWorkflowAndConcurrencyTest extends TestCase
 
         $response = $this->actingAs($this->analyst)->post('/properties', [
             'address' => '3100 Hennepin Ave S',
-            'city' => 'Minneapolis',
-            'state' => 'MN',
-            'zip_code' => '55408',
             'listing_price' => '275500.75',
             'offer_price' => '240000.50',
             'arv' => '345000.00',
@@ -78,8 +75,6 @@ class PropertyWorkflowAndConcurrencyTest extends TestCase
         $this->actingAs($this->analyst)->put(route('properties.update', $property), [
             'version' => 1,
             'address' => 'Updated By Analyst A',
-            'city' => 'Minneapolis',
-            'state' => 'MN',
             'listing_price' => '250000.00',
             'area_unit' => 'sqft',
             'negotiation_status_id' => $status->id,
@@ -93,8 +88,6 @@ class PropertyWorkflowAndConcurrencyTest extends TestCase
             ->put(route('properties.update', $property), [
                 'version' => 1,
                 'address' => 'Stale Overwrite Attempt',
-                'city' => 'Minneapolis',
-                'state' => 'MN',
                 'listing_price' => '199000.00',
                 'area_unit' => 'sqft',
                 'negotiation_status_id' => $status->id,

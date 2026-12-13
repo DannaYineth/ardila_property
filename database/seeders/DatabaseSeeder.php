@@ -188,10 +188,7 @@ class DatabaseSeeder extends Seeder
         foreach ($samples as $idx => $item) {
             $statusId = $statuses[$item['status_slug']];
             $property = Property::create([
-                'address' => $item['address'],
-                'city' => 'Minneapolis',
-                'state' => 'MN',
-                'zip_code' => $item['zip_code'],
+                'address' => $item['address'].', Minneapolis, MN '.$item['zip_code'],
                 'listing_price' => $item['listing_price'],
                 'offer_price' => $item['offer_price'],
                 'arv' => $item['arv'],

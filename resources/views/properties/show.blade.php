@@ -30,7 +30,7 @@
                 <x-ui.badge :tone="$tone">{{ __($property->negotiationStatus?->name ?? '') }}</x-ui.badge>
             </div>
             <p class="text-sm text-[var(--text-muted)] mt-2">
-                {{ $property->city }}, {{ $property->state }} {{ $property->zip_code }} · {{ __('Responsable') }}: {{ $property->assignedUser?->name ?? __('Sin asignar') }}
+                {{ __('Responsable') }}: {{ $property->assignedUser?->name ?? __('Sin asignar') }}
                 @if ($property->listing_url)
                     · <a href="{{ $property->listing_url }}" target="_blank" rel="noopener noreferrer" class="text-[var(--text-primary)] underline underline-offset-4 hover:text-[var(--text-primary)] hover:underline">{{ __('Anuncio original') }}</a>
                 @endif

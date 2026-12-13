@@ -7,6 +7,7 @@ use App\Models\AiExtraction;
 use App\Models\Property;
 use App\Models\PropertyStatusHistory;
 use App\Models\User;
+use App\Support\AddressNormalizer;
 use App\Services\Audit\AuditLoggerService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -28,14 +29,14 @@ class PropertyService
                 }
             }
 
+            $address = AddressNormalizer::clean($data['address']);
+            $this->assertAddressIsAvailable(AddressNormalizer::key($address));
+
             $areaUnit = $data['area_unit'] ?? 'sqft';
             $areaValue = isset($data['area_value']) && $data['area_value'] !== '' ? (float) $data['area_value'] : null;
 
             $property = Property::create([
-                'address' => $data['address'],
-                'city' => $data['city'] ?? 'Minneapolis',
-                'state' => $data['state'] ?? 'MN',
-                'zip_code' => $data['zip_code'] ?? null,
+                'address' => $address,
                 'listing_price' => $data['listing_price'],
                 'offer_price' => $data['offer_price'] ?? null,
                 'arv' => $data['arv'] ?? null,
@@ -97,16 +98,18 @@ class PropertyService
             $previousStatusId = (int) $property->negotiation_status_id;
             $newStatusId = (int) $data['negotiation_status_id'];
 
+            $address = AddressNormalizer::clean($data['address']);
+            $addressKey = AddressNormalizer::key($address);
+            $this->assertAddressIsAvailable($addressKey, $property->id);
+
             $areaUnit = $data['area_unit'] ?? $property->area_unit ?? 'sqft';
             $areaValue = isset($data['area_value']) && $data['area_value'] !== '' ? (float) $data['area_value'] : null;
 
             $affected = Property::where('id', $property->id)
                 ->where('version', $expectedVersion)
                 ->update([
-                    'address' => $data['address'],
-                    'city' => $data['city'] ?? 'Minneapolis',
-                    'state' => $data['state'] ?? 'MN',
-                    'zip_code' => $data['zip_code'] ?? null,
+                    'address' => $address,
+                    'address_key' => $addressKey,
                     'listing_price' => $data['listing_price'],
                     'offer_price' => $data['offer_price'] ?? null,
                     'arv' => $data['arv'] ?? null,
@@ -160,6 +163,27 @@ class PropertyService
 
             return $property;
         });
+    }
+
+    /**
+     * Segunda barrera contra duplicados: se revisa dentro de la transacción y con bloqueo,
+     * por si dos analistas registran la misma dirección al mismo tiempo.
+     */
+    private function assertAddressIsAvailable(string $addressKey, ?int $ignoreId = null): void
+    {
+        $duplicate = Property::withTrashed()
+            ->where('address_key', $addressKey)
+            ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->lockForUpdate()
+            ->first();
+
+        if ($addressKey === '' || $duplicate !== null) {
+            throw ValidationException::withMessages([
+                'address' => $addressKey === ''
+                    ? __('Escribe una dirección válida.')
+                    : __('Esta propiedad ya se encuentra registrada.'),
+            ]);
+        }
     }
 
     public function changeStatus(Property $property, int $newStatusId, int $expectedVersion, User $user, ?string $notes = null): Property

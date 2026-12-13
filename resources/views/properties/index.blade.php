@@ -155,7 +155,6 @@
                             @endif
                             <div class="mb-3"><x-ui.badge :tone="$tone">{{ __($property->negotiationStatus?->name ?? '') }}</x-ui.badge></div>
                             <h2 id="property-card-{{ $property->id }}" class="text-base font-semibold leading-snug break-words">{{ $property->address }}</h2>
-                            <p class="mt-1 text-xs text-[var(--text-muted)] break-words">{{ $property->city }}, {{ $property->state }} {{ $property->zip_code }}</p>
                             <dl class="mt-4 space-y-2 text-sm tabular-nums">
                                 <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><dt class="text-[var(--text-muted)]">{{ __('Precio listado') }}</dt><dd class="font-semibold">{{ $property->listing_price !== null ? '$'.number_format((float) $property->listing_price, 2) : __('Sin dato') }} <span class="text-xs font-normal text-[var(--text-muted)]">USD</span></dd></div>
                                 <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><dt class="text-[var(--text-muted)]">{{ __('Oferta') }}</dt><dd>{{ $property->offer_price !== null ? '$'.number_format((float) $property->offer_price, 2).' USD' : __('Sin dato') }}</dd></div>
@@ -201,9 +200,6 @@
                                 <a href="{{ route('properties.show', $property) }}" class="font-semibold text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:underline transition-colors">
                                     {{ $property->address }}
                                 </a>
-                                <div class="text-xs text-[var(--text-muted)] mt-0.5">
-                                    {{ $property->city }}, {{ $property->state }} {{ $property->zip_code }}
-                                </div>
                             </td>
                             <td class="px-4 py-4 text-right font-semibold tabular-nums">
                                 ${{ number_format((float)$property->listing_price, 2) }}
@@ -262,7 +258,6 @@
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <div class="font-semibold text-sm text-[var(--text-primary)]">{{ $property->address }}</div>
-                            <div class="text-xs text-[var(--text-muted)]">{{ $property->city }}, {{ $property->state }} {{ $property->zip_code }}</div>
                         </div>
                         <x-ui.badge :tone="$tone">{{ __($property->negotiationStatus?->name ?? '') }}</x-ui.badge>
                     </div>

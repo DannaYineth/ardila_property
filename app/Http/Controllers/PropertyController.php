@@ -9,6 +9,8 @@ use App\Models\NegotiationStatus;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\Property\PropertyService;
+use App\Support\AddressNormalizer;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -27,9 +29,7 @@ class PropertyController extends Controller
 
         if ($search = trim((string) $request->input('search'))) {
             $query->where(function ($q) use ($search) {
-                $q->where('address', 'like', "%{$search}%")
-                    ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhere('zip_code', 'like', "%{$search}%");
+                $q->where('address', 'like', "%{$search}%");
             });
         }
 
@@ -78,6 +78,38 @@ class PropertyController extends Controller
         $analysts = User::where('is_active', true)->orderBy('name')->get();
 
         return view('properties.create', compact('statuses', 'analysts'));
+    }
+
+    /**
+     * Revisa en vivo (mientras se escribe o pega la dirección) si la propiedad ya existe.
+     * Incluye las archivadas. El guardado vuelve a validar, esto es solo el aviso temprano.
+     */
+    public function checkAddress(Request $request): JsonResponse
+    {
+        $this->authorize('create', Property::class);
+
+        $validated = $request->validate([
+            'address' => ['required', 'string', 'max:255'],
+            'ignore_id' => ['nullable', 'integer'],
+        ]);
+
+        $key = AddressNormalizer::key($validated['address']);
+        $existing = $key === ''
+            ? null
+            : Property::findByAddressKey($key, isset($validated['ignore_id']) ? (int) $validated['ignore_id'] : null);
+
+        return response()->json([
+            'valid' => $key !== '',
+            'exists' => $existing !== null,
+            'property' => $existing === null ? null : [
+                'id' => $existing->id,
+                'address' => $existing->address,
+                'status' => $existing->negotiationStatus ? __($existing->negotiationStatus->name) : null,
+                'registered_at' => $existing->created_at?->format('Y-m-d'),
+                'archived' => $existing->trashed(),
+                'url' => $existing->trashed() ? null : route('properties.show', $existing),
+            ],
+        ]);
     }
 
     public function store(StorePropertyRequest $request): RedirectResponse

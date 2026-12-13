@@ -130,7 +130,6 @@
                                     <a href="{{ route('properties.show', $prop) }}" class="font-semibold text-[var(--text-primary)] hover:text-[var(--text-primary)] hover:underline transition-colors">
                                         {{ $prop->address }}
                                     </a>
-                                    <div class="text-xs text-[var(--text-muted)]">{{ $prop->city }}, {{ $prop->state }} {{ $prop->zip_code }}</div>
                                 </td>
                                 <td class="px-4 py-3.5 text-right font-semibold tabular-nums">${{ number_format((float)$prop->listing_price, 0) }}</td>
                                 <td class="px-4 py-3.5 text-right tabular-nums text-[var(--text-muted)]">

@@ -47,6 +47,10 @@ Route::middleware('auth')->group(function () {
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 
     // Properties On Market (Module 3 & 6)
+    // Debe ir ANTES del resource, si no "properties/check-address" se confunde con properties/{property}.
+    Route::get('/properties/check-address', [PropertyController::class, 'checkAddress'])
+        ->middleware('throttle:60,1')
+        ->name('properties.check-address');
     Route::resource('properties', PropertyController::class);
     Route::post('/properties/{property}/images', [PropertyImageController::class, 'store'])->name('properties.images.store');
     Route::get('/properties/{property}/images/{image}', [PropertyImageController::class, 'show'])->name('properties.images.show');

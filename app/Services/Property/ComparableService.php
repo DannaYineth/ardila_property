@@ -22,8 +22,8 @@ class ComparableService
 
             $comparable = $property->comparables()->create([
                 'address' => $data['address'],
-                'city' => $data['city'] ?? $property->city ?? 'Minneapolis',
-                'state' => $data['state'] ?? $property->state ?? 'MN',
+                'city' => $data['city'] ?? 'Minneapolis',
+                'state' => $data['state'] ?? 'MN',
                 'zip_code' => $data['zip_code'] ?? null,
                 'sale_price' => $data['sale_price'],
                 'area_value' => $areaValue,

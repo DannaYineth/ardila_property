@@ -112,9 +112,7 @@ class ReportController extends Controller
         $search = trim($filters['search'] ?? '');
         if ($search !== '') {
             $query->where(function (Builder $searchQuery) use ($search): void {
-                $searchQuery->where('address', 'like', "%{$search}%")
-                    ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhere('zip_code', 'like', "%{$search}%");
+                $searchQuery->where('address', 'like', "%{$search}%");
             });
         }
 

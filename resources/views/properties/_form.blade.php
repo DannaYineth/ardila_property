@@ -33,30 +33,44 @@
         <input type="hidden" name="version" value="{{ old('version', $property->version) }}">
     @endif
 
-    <!-- Section 1: Location & Financial Core (Clean 2-Column Editorial Grid) -->
+    <!-- Paso 1: solo la dirección. El resto del formulario aparece cuando la dirección está verificada. -->
+    <div x-data="addressGate({
+            checkUrl: '{{ route('properties.check-address') }}',
+            isEdit: {{ $isEdit ? 'true' : 'false' }},
+            ignoreId: {{ $isEdit ? $property->id : 'null' }},
+            ready: {{ ($isEdit || filled(old('address'))) ? 'true' : 'false' }},
+            checkOnLoad: {{ (! $isEdit && filled(old('address'))) ? 'true' : 'false' }},
+        })" class="space-y-6">
+
+        <x-ui.card id="property-location" class="scroll-mt-24">
+            <h2 class="text-sm font-semibold text-[var(--text-primary)] mb-1">{{ __('Dirección de la propiedad') }}</h2>
+            <p class="text-xs text-[var(--text-muted)] mb-5">{{ __('Pega la dirección completa tal como aparece en Zillow u otra página. Primero verificamos que no esté registrada.') }}</p>
+
+            <label for="property-address" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Dirección *') }}</label>
+            <input id="property-address" type="text" name="address" value="{{ old('address', $property->address ?? '') }}" required maxlength="255"
+                   autocomplete="off" @unless ($isEdit) autofocus @endunless
+                   x-ref="address" @input="onAddressInput()" @paste="onAddressPaste()" @blur="checkAddress($event.target.value)" @keydown.enter.prevent="checkAddress($event.target.value)"
+                   placeholder="{{ __('Ej. 1068 Chatsworth St N, Saint Paul, MN 55103') }}" class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm">
+            <p class="mt-2 min-h-5 text-xs" role="status" aria-live="polite">
+                <span x-show="addrStatus === 'checking'" class="text-[var(--text-muted)]">{{ __('Verificando dirección…') }}</span>
+                <span x-show="addrStatus === 'available'" x-cloak class="text-[#0F6357] dark:text-[#5EEAD4]">{{ __('Dirección disponible. Completa los datos de la propiedad.') }}</span>
+                <span x-show="addrStatus === 'duplicate'" x-cloak class="text-[var(--accent-danger)]">
+                    {{ __('Esta dirección ya está registrada.') }}
+                    <button type="button" class="underline underline-offset-2" @click="openAddressModal()">{{ __('Ver detalles') }}</button>
+                </span>
+                <span x-show="addrStatus === 'error'" x-cloak class="text-[var(--text-muted)]">{{ __('No se pudo verificar ahora; se validará de nuevo al guardar.') }}</span>
+            </p>
+        </x-ui.card>
+
+        <div x-show="addrReady" x-cloak class="space-y-6">
+
+    <!-- Section 1: Publication & Financial Core (Clean 2-Column Editorial Grid) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <x-ui.card id="property-location" class="lg:col-span-7 scroll-mt-24">
-            <h2 class="text-sm font-semibold text-[var(--text-primary)] mb-1">{{ __('Ubicación y publicación') }}</h2>
+        <x-ui.card id="property-publication" class="lg:col-span-7 scroll-mt-24">
+            <h2 class="text-sm font-semibold text-[var(--text-primary)] mb-1">{{ __('Datos de la publicación') }}</h2>
             <p class="text-xs text-[var(--text-muted)] mb-5">{{ __('Datos de identificación del inmueble On Market.') }}</p>
 
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <div class="sm:col-span-4">
-                    <label for="property-address" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Dirección *') }}</label>
-                    <input id="property-address" type="text" name="address" value="{{ old('address', $property->address ?? '') }}" required
-                           placeholder="{{ __('Ej. 2814 Lyndale Ave S') }}" class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm">
-                </div>
-                <div class="sm:col-span-2">
-                    <label for="property-city" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Ciudad *') }}</label>
-                    <input id="property-city" type="text" name="city" value="{{ old('city', $property->city ?? 'Minneapolis') }}" required class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm">
-                </div>
-                <div>
-                    <label for="property-state" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Estado *') }}</label>
-                    <input id="property-state" type="text" name="state" value="{{ old('state', $property->state ?? 'MN') }}" required class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm">
-                </div>
-                <div>
-                    <label for="property-zip_code" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Código postal') }}</label>
-                    <input id="property-zip_code" type="text" name="zip_code" value="{{ old('zip_code', $property->zip_code ?? '') }}" placeholder="{{ __('55408') }}" class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm">
-                </div>
                 <div class="sm:col-span-4">
                     <label for="property-listing_url" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Enlace de la publicación (URL)') }}</label>
                     <input id="property-listing_url" type="url" name="listing_url" value="{{ old('listing_url', $property->listing_url ?? '') }}" placeholder="{{ __('https://...') }}" class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm">
@@ -372,6 +386,45 @@
         </x-ui.button>
         </div>
     </div>
+        </div>{{-- /addrReady --}}
+
+        <!-- Aviso de propiedad duplicada -->
+        <div x-show="addrModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="if (addrModal) closeAddressModal()">
+            <div class="absolute inset-0 bg-black/50" @click="closeAddressModal()" aria-hidden="true"></div>
+            <div x-ref="addrPanel" tabindex="-1" role="alertdialog" aria-modal="true" aria-labelledby="duplicate-title" aria-describedby="duplicate-description"
+                 @keydown.tab="trapAddressFocus($event)"
+                 class="relative w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] p-6 shadow-2xl outline-none">
+                <div class="flex items-start gap-3">
+                    <div class="shrink-0 w-10 h-10 rounded-xl bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 flex items-center justify-center">
+                        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 id="duplicate-title" class="text-base font-semibold text-[var(--text-primary)]">{{ __('Propiedad ya registrada') }}</h2>
+                        <p id="duplicate-description" class="mt-1 text-sm text-[var(--text-muted)]">{{ __('Esta dirección ya se encuentra en el sistema. No se puede registrar dos veces.') }}</p>
+                    </div>
+                </div>
+                <dl x-show="addrDuplicate" class="mt-4 space-y-2 rounded-xl bg-[var(--surface-subtle)] p-4 text-sm">
+                    <div>
+                        <dt class="text-xs text-[var(--text-muted)]">{{ __('Dirección registrada') }}</dt>
+                        <dd class="font-semibold break-words" x-text="addrDuplicate?.address"></dd>
+                    </div>
+                    <div x-show="addrDuplicate?.status">
+                        <dt class="text-xs text-[var(--text-muted)]">{{ __('Estado de negociación') }}</dt>
+                        <dd x-text="addrDuplicate?.status"></dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-[var(--text-muted)]">{{ __('Fecha de registro') }}</dt>
+                        <dd class="tabular-nums" x-text="addrDuplicate?.registered_at"></dd>
+                    </div>
+                    <p x-show="addrDuplicate?.archived" class="text-xs font-semibold text-[var(--accent-danger)]">{{ __('Esta propiedad está archivada.') }}</p>
+                </dl>
+                <div class="mt-6 flex flex-wrap items-center justify-end gap-3">
+                    <a x-show="addrDuplicate?.url" x-bind:href="addrDuplicate?.url" class="ui-press inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] px-4 py-2.5 text-sm font-semibold">{{ __('Ver propiedad registrada') }}</a>
+                    <x-ui.button type="button" variant="primary" @click="changeAddress()">{{ __('Cambiar dirección') }}</x-ui.button>
+                </div>
+            </div>
+        </div>
+    </div>{{-- /addressGate --}}
 </div>
 
 @push('scripts')
@@ -623,6 +676,125 @@ function propertyAiExtractor(config) {
                 this.errorMsg = @json(__('No fue posible confirmar. Conservamos la vista previa para que puedas reintentar.'));
             } finally {
                 this.confirming = false;
+            }
+        },
+    };
+}
+
+function addressGate(config) {
+    return {
+        addrReady: config.ready,
+        addrStatus: 'idle', // idle | checking | available | duplicate | error
+        addrDuplicate: null,
+        addrModal: false,
+        addrLastChecked: '',
+        addrInitial: '',
+        addrTimer: null,
+        addrController: null,
+        addrSequence: 0,
+        init() {
+            const input = this.$refs.address;
+            this.addrInitial = input.value;
+            if (config.isEdit) {
+                this.addrLastChecked = input.value.trim();
+            } else if (config.checkOnLoad) {
+                this.checkAddress(input.value);
+            }
+        },
+        onAddressInput() {
+            clearTimeout(this.addrTimer);
+            const value = this.$refs.address.value.trim();
+            if (value !== this.addrLastChecked && value.length >= 5) {
+                this.addrStatus = 'checking';
+            }
+            this.addrTimer = setTimeout(() => this.checkAddress(value), 600);
+        },
+        onAddressPaste() {
+            // Al pegar desde Zillow se verifica de inmediato, sin esperar a que el analista deje de escribir.
+            clearTimeout(this.addrTimer);
+            setTimeout(() => this.checkAddress(this.$refs.address.value), 30);
+        },
+        async checkAddress(raw) {
+            clearTimeout(this.addrTimer);
+            const address = (raw || '').trim();
+            if (address.length < 5) {
+                this.addrStatus = 'idle';
+                this.addrLastChecked = '';
+                this.addrReady = config.isEdit;
+                return;
+            }
+            if (address === this.addrLastChecked && this.addrStatus !== 'error') {
+                return;
+            }
+            this.addrLastChecked = address;
+            if (this.addrController) this.addrController.abort();
+            this.addrController = new AbortController();
+            const sequence = ++this.addrSequence;
+            this.addrStatus = 'checking';
+            try {
+                const params = new URLSearchParams({ address: address });
+                if (config.ignoreId) params.set('ignore_id', String(config.ignoreId));
+                const response = await fetch(config.checkUrl + '?' + params.toString(), {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                    signal: this.addrController.signal,
+                });
+                if (sequence !== this.addrSequence) return;
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const data = await response.json();
+                if (sequence !== this.addrSequence) return;
+                if (!data.valid) {
+                    this.addrStatus = 'idle';
+                    this.addrReady = config.isEdit;
+                } else if (data.exists) {
+                    this.addrDuplicate = data.property;
+                    this.addrStatus = 'duplicate';
+                    this.addrReady = false;
+                    this.openAddressModal();
+                } else {
+                    this.addrDuplicate = null;
+                    this.addrStatus = 'available';
+                    this.addrReady = true;
+                }
+            } catch (error) {
+                if (error.name === 'AbortError' || sequence !== this.addrSequence) return;
+                // Sin conexión con el verificador: se deja continuar, el servidor vuelve a validar al guardar.
+                this.addrStatus = 'error';
+                this.addrReady = true;
+            }
+        },
+        openAddressModal() {
+            this.addrModal = true;
+            this.$nextTick(() => this.$refs.addrPanel.focus());
+        },
+        closeAddressModal() {
+            this.addrModal = false;
+            this.$nextTick(() => {
+                this.$refs.address.focus();
+                this.$refs.address.select();
+            });
+        },
+        changeAddress() {
+            this.addrModal = false;
+            this.$refs.address.value = config.isEdit ? this.addrInitial : '';
+            this.addrDuplicate = null;
+            this.addrStatus = 'idle';
+            this.addrLastChecked = config.isEdit ? this.addrInitial.trim() : '';
+            this.addrReady = config.isEdit;
+            this.$nextTick(() => this.$refs.address.focus());
+        },
+        trapAddressFocus(event) {
+            const panel = this.$refs.addrPanel;
+            const items = Array.from(panel.querySelectorAll('a[href], button:not([disabled])')).filter((el) => el.offsetParent !== null);
+            if (!items.length) { event.preventDefault(); return; }
+            const first = items[0];
+            const last = items[items.length - 1];
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
             }
         },
     };

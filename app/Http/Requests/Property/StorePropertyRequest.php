@@ -3,10 +3,13 @@
 namespace App\Http\Requests\Property;
 
 use App\Rules\UniquePropertyAddress;
+use App\Http\Requests\Property\Concerns\ValidatesValuationInput;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StorePropertyRequest extends FormRequest
 {
+    use ValidatesValuationInput;
+
     public function authorize(): bool
     {
         return $this->user()?->is_active ?? false;
@@ -15,12 +18,13 @@ class StorePropertyRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->valuationRules(),
             'address' => ['required', 'string', 'max:255', new UniquePropertyAddress],
             'listing_price' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
-            'offer_price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
             'arv' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
             'annual_taxes' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
             'debt_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
+            'repair_cost_thousands' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
             'area_value' => ['nullable', 'numeric', 'min:1', 'max:100000'],
             'area_unit' => ['required', 'in:sqft,sqm'],
             'bedrooms' => ['nullable', 'integer', 'min:0', 'max:30'],

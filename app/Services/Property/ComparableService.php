@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\DB;
 
 class ComparableService
 {
+    /** Con este número de comparables (o más) el ARV se calcula solo, como promedio de sus precios. */
+    public const MIN_FOR_ARV = 3;
+
     public function __construct(
         private readonly AuditLoggerService $auditLogger,
     ) {}
@@ -48,6 +51,8 @@ class ComparableService
                 newValues: $comparable->only(['property_id', 'address', 'sale_price', 'area_value', 'area_unit']),
                 user: $user,
             );
+
+            $this->recalculateArv($property, $user);
 
             return $comparable;
         });
@@ -89,6 +94,8 @@ class ComparableService
                 user: $user,
             );
 
+            $this->recalculateArv($comparable->property, $user);
+
             return $comparable->refresh();
         });
     }
@@ -106,6 +113,62 @@ class ComparableService
                 oldValues: ['property_id' => $comparable->property_id, 'address' => $comparable->address],
                 user: $user,
             );
+
+            $this->recalculateArv($comparable->property, $user);
         });
+    }
+
+    /** Promedio de precios de los comparables activos, o null si todavía no hay suficientes. */
+    public function averagePrice(Property $property): ?float
+    {
+        $prices = $property->comparables()->pluck('sale_price')->map(static fn ($price): float => (float) $price);
+
+        return $prices->count() >= self::MIN_FOR_ARV ? round((float) $prices->avg(), 2) : null;
+    }
+
+    /**
+     * Con 3 comparables o más, el ARV de la propiedad pasa a ser el promedio de sus precios.
+     * Con menos de 3 se respeta el ARV que ya tenía (el que escribió el analista).
+     */
+    public function recalculateArv(Property $property, User $user): void
+    {
+        $average = $this->averagePrice($property);
+
+        // Si todavía no hay suficientes comparables, se conserva el ARV anterior.
+        if ($average === null) {
+            return;
+        }
+
+        $current = Property::withTrashed()->whereKey($property->id)->firstOrFail(['id', 'arv', 'repair_cost', 'offer_price']);
+        $offerPrice = max(
+            0,
+            round(($average * Property::INVESTOR_PURCHASE_RATE) - (float) ($current->repair_cost ?? 0), 2),
+        );
+
+        if (
+            $current->arv !== null
+            && round((float) $current->arv, 2) === $average
+            && $current->offer_price !== null
+            && round((float) $current->offer_price, 2) === $offerPrice
+        ) {
+            return;
+        }
+
+        Property::withTrashed()->whereKey($property->id)->update([
+            'arv' => $average,
+            'offer_price' => $offerPrice,
+            'updated_by' => $user->id,
+            'version' => DB::raw('version + 1'),
+            'updated_at' => now(),
+        ]);
+
+        $this->auditLogger->log(
+            action: 'property.arv_recalculated',
+            auditableType: Property::class,
+            auditableId: $property->id,
+            oldValues: ['arv' => $current->arv, 'offer_price' => $current->offer_price],
+            newValues: ['arv' => $average, 'offer_price' => $offerPrice],
+            user: $user,
+        );
     }
 }

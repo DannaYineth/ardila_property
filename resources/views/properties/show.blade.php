@@ -77,7 +77,7 @@
             <div class="mt-1.5 text-xl font-bold tabular-nums">{{ $property->offer_price !== null ? '$'.number_format((float)$property->offer_price, 2) : '—' }}</div>
         </div>
         <div class="p-5">
-            <div class="text-xs text-[var(--text-muted)]">{{ __('ARV (analista)') }}</div>
+            <div class="text-xs text-[var(--text-muted)]">{{ __('ARV (promedio de comparables)') }}</div>
             <div class="mt-1.5 text-xl font-bold tabular-nums text-[var(--accent-emerald)]">{{ $property->arv !== null ? '$'.number_format((float)$property->arv, 2) : '—' }}</div>
         </div>
         <div class="p-5">
@@ -91,9 +91,87 @@
     </section>
 
     <div class="mb-7 flex flex-wrap items-start justify-between gap-3 text-xs text-[var(--text-muted)]">
-        <p class="max-w-2xl leading-relaxed">{{ __('El ARV es una estimación introducida por el analista. La diferencia frente al precio publicado excluye reparaciones, gastos e impuestos; no representa rentabilidad.') }}</p>
+        <p class="max-w-2xl leading-relaxed">{{ __('El ARV se calcula automáticamente con el promedio de al menos 3 comparables. La diferencia frente al precio publicado excluye reparaciones, gastos e impuestos; no representa rentabilidad.') }} {{ __('Con 3 comparables o más, el ARV se calcula solo como promedio de sus precios.') }}</p>
         <p class="font-semibold tabular-nums text-[var(--text-primary)]">{{ __('ARV frente a precio publicado') }}: {{ $property->arv_listing_difference_pct !== null ? number_format($property->arv_listing_difference_pct, 2).'%' : '—' }}</p>
     </div>
+
+    @php
+        $rp = $property->rentProfile;
+        $rentTypeLabels = [
+            'single_family' => __('Single Family (1 unidad)'),
+            'duplex' => __('Duplex (2 unidades)'),
+            'triplex' => __('Triplex (3 unidades)'),
+            'fourplex' => __('Fourplex (4 unidades)'),
+            'multifamily' => __('Multifamily (5 o más unidades)'),
+        ];
+    @endphp
+    <section class="mb-7 grid grid-cols-1 gap-6 lg:grid-cols-2" aria-label="{{ __('Valoración') }}">
+        <x-ui.card>
+            <h2 class="text-sm font-semibold text-[var(--text-primary)]">{{ __('Valoración por comparables') }}</h2>
+            <dl class="mt-4 grid grid-cols-2 gap-4">
+                <div>
+                    <dt class="text-xs text-[var(--text-muted)]">{{ __('ARV (promedio de comparables)') }}</dt>
+                    <dd class="mt-1 text-lg font-bold tabular-nums text-[var(--accent-emerald)]">{{ $property->arv !== null ? '$'.number_format((float) $property->arv, 2) : '—' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-[var(--text-muted)]">{{ __('Valor inversionista de compra (70 % del ARV)') }}</dt>
+                    <dd class="mt-1 text-lg font-bold tabular-nums">{{ $property->investor_purchase_value !== null ? '$'.number_format($property->investor_purchase_value, 2) : '—' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-[var(--text-muted)]">{{ __('Valor de arreglo') }}</dt>
+                    <dd class="mt-1 text-lg font-bold tabular-nums">{{ $property->repair_cost !== null ? '$'.number_format((float) $property->repair_cost, 2) : '—' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-[var(--text-muted)]">{{ __('Precio de oferta calculado') }}</dt>
+                    <dd class="mt-1 text-lg font-bold tabular-nums">{{ $property->offer_price !== null ? '$'.number_format((float) $property->offer_price, 2) : '—' }}</dd>
+                </div>
+            </dl>
+            <p class="mt-4 text-xs text-[var(--text-muted)]">
+                @if ($property->comparables->count() >= 3)
+                    {{ __('El ARV se calcula automáticamente con :count comparables (promedio).', ['count' => $property->comparables->count()]) }}
+                @else
+                    {{ __('Con 3 comparables o más, el ARV se calcula automáticamente.') }}
+                @endif
+            </p>
+        </x-ui.card>
+
+        <x-ui.card>
+            <div class="flex items-start justify-between gap-3">
+                <h2 class="text-sm font-semibold text-[var(--text-primary)]">{{ __('Valoración por renta') }}</h2>
+                @can('update', $property)
+                    <a href="{{ route('properties.edit', $property) }}#property-rent" class="text-xs underline underline-offset-2 text-[var(--text-muted)]">{{ $rp ? __('Editar renta') : __('Agregar datos de renta') }}</a>
+                @endcan
+            </div>
+            @if ($rp)
+                <dl class="mt-4 grid grid-cols-2 gap-4">
+                    <div>
+                        <dt class="text-xs text-[var(--text-muted)]">{{ __('Tipo de propiedad') }}</dt>
+                        <dd class="mt-1 text-sm font-semibold">{{ $rentTypeLabels[$rp->property_type] ?? $rp->property_type }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-[var(--text-muted)]">{{ __('Número de unidades') }}</dt>
+                        <dd class="mt-1 text-sm font-semibold tabular-nums">{{ $rp->units_count }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-[var(--text-muted)]">{{ __('Renta mensual total') }}</dt>
+                        <dd class="mt-1 text-lg font-bold tabular-nums">${{ number_format($rp->total_monthly_rent, 2) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-[var(--text-muted)]">{{ __('Valor por renta (total ÷ factor)') }}</dt>
+                        <dd class="mt-1 text-lg font-bold tabular-nums text-[var(--accent-emerald)]">{{ $rp->rent_based_value !== null ? '$'.number_format($rp->rent_based_value, 2) : '—' }}</dd>
+                    </div>
+                    @if ($rp->rent_mode === 'different')
+                        <div class="col-span-2 text-xs text-[var(--text-muted)] tabular-nums">
+                            {{ __('Renta mensual por unidad (USD)') }}:
+                            {{ $rp->units->map(fn ($unit) => '$'.number_format((float) $unit->monthly_rent, 2))->implode(' · ') }}
+                        </div>
+                    @endif
+                </dl>
+            @else
+                <p class="mt-4 text-sm text-[var(--text-muted)]">{{ __('Sin datos de renta.') }}</p>
+            @endif
+        </x-ui.card>
+    </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-7">
         <!-- Physical Specs & Description -->

@@ -143,6 +143,7 @@ class PropertyController extends Controller
             'aiExtractions.user',
             'images',
             'coverImage',
+            'rentProfile.units',
         ]);
 
         $statuses = NegotiationStatus::orderBy('sort_order')->get();
@@ -157,6 +158,8 @@ class PropertyController extends Controller
     public function edit(Property $property): View
     {
         $this->authorize('update', $property);
+
+        $property->load('rentProfile.units')->loadCount('comparables');
 
         $statuses = NegotiationStatus::orderBy('sort_order')->get();
         $analysts = User::where('is_active', true)->orderBy('name')->get();

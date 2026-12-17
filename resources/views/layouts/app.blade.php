@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Ardila Property') — {{ config('app.name') }}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('brand/favicon.svg') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('brand/favicon-32.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('brand/apple-touch-icon.png') }}">
     <meta name="theme-color" content="#101C2C">
     @fonts
     <script>
@@ -183,7 +185,7 @@
     <!-- Mobile Bottom Navigation Bar (Native App Ergonomics) -->
     <nav :inert="mobile && sidebarOpen" class="mobile-nav lg:hidden fixed bottom-0 inset-x-0 z-20 bg-[var(--surface-card)] border-t border-[var(--border-hairline)] px-2 py-1.5 grid grid-cols-4 gap-1 text-xs font-medium" aria-label="{{ __('Navegación móvil rápida') }}">
         <a href="{{ route('dashboard') }}" aria-current="{{ request()->routeIs('dashboard') ? 'page' : 'false' }}" class="flex flex-col items-center justify-center py-1 rounded-lg {{ request()->routeIs('dashboard') ? 'text-[#101C2C] dark:text-[#D4B483] font-semibold' : 'text-[var(--text-muted)]' }}">
-            <img src="{{ asset('brand/monogram-light.svg') }}" width="18" height="18" alt="" class="dark:hidden mb-0.5"><img src="{{ asset('brand/monogram-dark.svg') }}" width="18" height="18" alt="" class="hidden dark:block mb-0.5">
+            <img src="{{ asset('brand/ardila-logo.png') }}" width="18" height="18" alt="" class="mb-0.5 rounded-full">
             <span>{{ __('Resumen') }}</span>
         </a>
         <a href="{{ route('properties.index') }}" aria-current="{{ request()->routeIs('properties.*') ? 'page' : 'false' }}" class="flex flex-col items-center justify-center py-1 rounded-lg {{ request()->routeIs('properties.*') ? 'text-[#101C2C] dark:text-[#D4B483] font-semibold' : 'text-[var(--text-muted)]' }}">

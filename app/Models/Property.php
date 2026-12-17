@@ -17,6 +17,12 @@ class Property extends Model
 
     public const SQFT_TO_SQM = 0.09290304;
 
+    /** Valor de compra del inversionista = ARV × 70 %. */
+    public const INVESTOR_PURCHASE_RATE = 0.70;
+
+    /** @deprecated Use INVESTOR_PURCHASE_RATE. */
+    public const MAX_OFFER_RATE = self::INVESTOR_PURCHASE_RATE;
+
     protected $fillable = [
         'address',
         'address_key',
@@ -25,6 +31,7 @@ class Property extends Model
         'arv',
         'annual_taxes',
         'debt_amount',
+        'repair_cost',
         'area_value',
         'area_unit',
         'area_sqm',
@@ -50,6 +57,7 @@ class Property extends Model
             'arv' => 'decimal:2',
             'annual_taxes' => 'decimal:2',
             'debt_amount' => 'decimal:2',
+            'repair_cost' => 'decimal:2',
             'area_value' => 'decimal:2',
             'area_sqm' => 'decimal:2',
             'bathrooms' => 'decimal:1',
@@ -134,6 +142,31 @@ class Property extends Model
     public function comparables(): HasMany
     {
         return $this->hasMany(Comparable::class);
+    }
+
+    public function rentProfile(): HasOne
+    {
+        return $this->hasOne(PropertyRentProfile::class);
+    }
+
+    public function getInvestorPurchaseValueAttribute(): ?float
+    {
+        return $this->arv === null
+            ? null
+            : round((float) $this->arv * self::INVESTOR_PURCHASE_RATE, 2);
+    }
+
+    public function getCalculatedOfferPriceAttribute(): ?float
+    {
+        return $this->investor_purchase_value === null
+            ? null
+            : max(0, round($this->investor_purchase_value - (float) ($this->repair_cost ?? 0), 2));
+    }
+
+    /** @deprecated Use investor_purchase_value. */
+    public function getMaxOfferAttribute(): ?float
+    {
+        return $this->investor_purchase_value;
     }
 
     public function images(): HasMany

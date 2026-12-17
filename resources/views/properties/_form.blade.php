@@ -1,10 +1,37 @@
-@php($isEdit = isset($property))
+@php
+    $isEdit = isset($property) && $property->exists;
+    $comparablesCount = $isEdit ? (int) ($property->comparables_count ?? $property->comparables()->count()) : 0;
+    $arvAuto = $comparablesCount >= \App\Services\Property\ComparableService::MIN_FOR_ARV;
+    $rentProfile = $isEdit ? $property->rentProfile : null;
+    $rentConfig = [
+        'type' => (string) old('property_type', $rentProfile?->property_type ?? ''),
+        'units' => (int) old('units_count', $rentProfile?->units_count ?? 1),
+        'mode' => (string) old('rent_mode', $rentProfile?->rent_mode ?? 'equal'),
+        'factor' => (string) \App\Models\PropertyRentProfile::DEFAULT_FACTOR,
+        'equal' => (string) old('rent_equal', ($rentProfile && $rentProfile->rent_mode === 'equal') ? ($rentProfile->units->first()?->monthly_rent ?? '') : ''),
+        'rents' => array_map('strval', array_values((array) old('rent_units', $rentProfile ? $rentProfile->units->pluck('monthly_rent')->all() : []))),
+        'types' => \App\Models\PropertyRentProfile::TYPES,
+    ];
+    $comparableRows = collect((array) old('comparables', []))
+        ->map(fn ($row) => is_array($row) ? [
+            'address' => (string) ($row['address'] ?? ''),
+            'sale_price' => (string) ($row['sale_price'] ?? ''),
+            'source_url' => (string) ($row['source_url'] ?? ''),
+        ] : null)
+        ->filter()->values()->all();
+    $comparableErrors = collect($errors->getMessages())
+        ->filter(fn ($messages, $key) => str_starts_with($key, 'comparables'))
+        ->flatten()->unique()->values()->all();
+    $rentUnitErrors = collect($errors->getMessages())
+        ->filter(fn ($messages, $key) => str_starts_with($key, 'rent_units'))
+        ->flatten()->unique()->values()->all();
+@endphp
 
 <div x-data="propertyAiExtractor({
         extractUrl: '{{ route('ai.extract') }}',
         confirmUrlTemplate: '{{ route('ai.confirm', ['extraction' => '__ID__']) }}',
         csrfToken: '{{ csrf_token() }}',
-        propertyId: {{ $isEdit ? $property->id : 'null' }}
+        propertyId: {{ isset($property) && $property->exists ? $property->id : 'null' }}
     })" @input="isDirty = true; syncCurrentValues()" @change="isDirty = true; syncCurrentValues()" class="space-y-6">
 
     <nav aria-label="{{ __('Secciones del formulario') }}" class="flex flex-wrap gap-2 text-xs">
@@ -12,6 +39,8 @@
         <a href="#property-financials" class="ui-press rounded-lg border border-[var(--border-strong)] px-3 py-2.5">{{ __('Finanzas') }}</a>
         <a href="#property-extraction" class="ui-press rounded-lg border border-[var(--border-strong)] px-3 py-2.5">{{ __('Extracción IA') }}</a>
         <a href="#property-features" class="ui-press rounded-lg border border-[var(--border-strong)] px-3 py-2.5">{{ __('Características') }}</a>
+        <a href="#property-comparables" class="ui-press rounded-lg border border-[var(--border-strong)] px-3 py-2.5">{{ __('Comparables') }}</a>
+        <a href="#property-rent" class="ui-press rounded-lg border border-[var(--border-strong)] px-3 py-2.5">{{ __('Renta') }}</a>
         <a href="#property-review" class="ui-press rounded-lg border border-[var(--border-strong)] px-3 py-2.5">{{ __('Revisión y guardado') }}</a>
     </nav>
     <div class="flex items-center gap-3 text-xs text-[var(--text-muted)]">
@@ -102,7 +131,7 @@
             <div class="flex items-start justify-between gap-2 mb-5">
                 <div>
                     <h2 class="text-sm font-semibold text-[var(--text-primary)]">{{ __('Análisis financiero (USD)') }}</h2>
-                    <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('Ingreso exclusivo del analista · La IA no estima valores.') }}</p>
+                    <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('El valor de compra y el precio de oferta se calculan automáticamente.') }}</p>
                 </div>
             </div>
 
@@ -113,17 +142,14 @@
                            value="{{ old('listing_price', $property->listing_price ?? '') }}"
                            class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm font-semibold tabular-nums">
                 </div>
-                <div>
-                    <label for="property-offer_price" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Precio de oferta (USD)') }}</label>
-                    <input id="property-offer_price" type="number" step="0.01" min="0" name="offer_price"
-                           value="{{ old('offer_price', $property->offer_price ?? '') }}"
+                <div class="sm:col-span-2">
+                    <label for="property-repair-cost" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Valor de arreglo (miles de USD)') }}</label>
+                    <input id="property-repair-cost" type="number" min="0" max="999999.99" step="1"
+                           name="repair_cost_thousands"
+                           value="{{ old('repair_cost_thousands', isset($property) && $property->repair_cost !== null ? number_format((float) $property->repair_cost / 1000, 0, '.', '') : '') }}"
+                           placeholder="Ej. 20 = $20,000"
                            class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular-nums">
-                </div>
-                <div>
-                    <label for="property-arv" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('ARV (USD)') }}</label>
-                    <input id="property-arv" type="number" step="0.01" min="0" name="arv"
-                           value="{{ old('arv', $property->arv ?? '') }}"
-                           class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular-nums">
+                    <p class="mt-1.5 text-xs text-[var(--text-muted)]">{{ __('Escribe 10 para $10,000; 20 para $20,000; 100 para $100,000.') }}</p>
                 </div>
                 <div>
                     <label for="property-annual_taxes" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Impuestos / Taxes (USD)') }}</label>
@@ -159,9 +185,9 @@
             </x-ui.button>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-hairline)]">
+        <div class="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-hairline)]">
             <!-- Left Pane: Original Description -->
-            <div class="lg:col-span-5 p-6">
+            <div class="min-w-0 p-5 sm:p-6">
                 <label for="original_description" class="block text-xs font-semibold text-[var(--text-primary)] mb-2">
                     {{ __('Descripción original del anuncio') }}
                 </label>
@@ -189,7 +215,7 @@
             </div>
 
             <!-- Right Pane: Structured Human Review Panel -->
-            <div class="lg:col-span-7 p-6 bg-[var(--surface-subtle)]/50">
+            <div class="min-w-0 p-5 sm:p-6 bg-[var(--surface-subtle)]/50">
                 <!-- Loading Skeleton -->
                 <div x-show="loading" class="space-y-3" style="display:none;">
                     <div class="text-xs font-medium text-[var(--text-muted)]" role="status">{{ __('Procesando descripción y validando atributos...') }}</div>
@@ -200,14 +226,21 @@
                 </div>
 
                 <!-- Idle Guidance State -->
-                <div x-show="!loading && !showPreview && !confirmedNotice" class="h-full flex flex-col items-center justify-center text-center py-8 px-4">
-                    <div class="w-10 h-10 rounded-xl bg-[var(--surface-card)] border border-[var(--border-hairline)] flex items-center justify-center text-[#C5A572] mb-3">
+                <div x-show="!loading && !showPreview && !confirmedNotice" class="min-h-[260px] h-full flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-card)] px-5 py-8">
+                    <div class="w-11 h-11 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)] flex items-center justify-center text-[#C5A572] mb-3">
                         <i data-lucide="file-search" class="w-5 h-5"></i>
                     </div>
                     <div class="text-sm font-semibold text-[var(--text-primary)]">{{ __('Vista comparativa lista') }}</div>
-                    <p class="text-xs text-[var(--text-muted)] mt-1 max-w-sm">
-                        {{ __('Pega la descripción del anuncio a la izquierda y pulsa') }} <strong>{{ __('Extraer características con IA') }}</strong> {{ __('para revisar cada atributo campo por campo.') }}
+                    <p class="text-xs text-[var(--text-muted)] mt-1 max-w-md leading-relaxed">
+                        {{ __('Pega la descripción del anuncio en el panel izquierdo y pulsa') }} <strong>{{ __('Extraer características con IA') }}</strong> {{ __('para revisar los atributos físicos detectados antes de aplicarlos.') }}
                     </p>
+                    <div class="mt-4 flex flex-wrap justify-center gap-2 text-[11px] text-[var(--text-muted)]">
+                        <span class="rounded-full border border-[var(--border-hairline)] px-2.5 py-1">{{ __('Área') }}</span>
+                        <span class="rounded-full border border-[var(--border-hairline)] px-2.5 py-1">{{ __('Dormitorios') }}</span>
+                        <span class="rounded-full border border-[var(--border-hairline)] px-2.5 py-1">{{ __('Baños') }}</span>
+                        <span class="rounded-full border border-[var(--border-hairline)] px-2.5 py-1">{{ __('Garaje') }}</span>
+                        <span class="rounded-full border border-[var(--border-hairline)] px-2.5 py-1">{{ __('Condición general') }}</span>
+                    </div>
                 </div>
 
                 <!-- Confirmed Notice -->
@@ -373,6 +406,146 @@
             @endif
         </div>
     </x-ui.card>
+
+    <!-- Comparables y ARV automático -->
+    @if ($isEdit)
+        <x-ui.card id="property-comparables" class="scroll-mt-24">
+            <h2 class="text-sm font-semibold text-[var(--text-primary)] mb-1">{{ __('Comparables y ARV automático') }}</h2>
+            <p class="text-xs text-[var(--text-muted)] mb-4">
+                @if ($arvAuto)
+                    {{ __('El ARV se calcula automáticamente con :count comparables (promedio).', ['count' => $comparablesCount]) }}
+                @else
+                    {{ __('Con 3 comparables o más, el ARV se calcula automáticamente. Agrégalos desde la ficha de la propiedad.') }}
+                @endif
+            </p>
+            <x-ui.button :href="route('properties.show', $property).'#property-comparables'" variant="secondary">{{ __('Gestionar comparables') }}</x-ui.button>
+        </x-ui.card>
+    @else
+        <div x-data="comparablesEntry({ rows: @js($comparableRows), rate: {{ \App\Models\Property::INVESTOR_PURCHASE_RATE }}, min: 3, max: 10 })">
+        <x-ui.card id="property-comparables" class="scroll-mt-24">
+            <h2 class="text-sm font-semibold text-[var(--text-primary)] mb-1">{{ __('Comparables y ARV automático') }}</h2>
+            <p class="text-xs text-[var(--text-muted)] mb-5">{{ __('Registra al menos 3 comparables. El ARV es el promedio de sus precios y el valor inversionista de compra corresponde al 70 % del ARV.') }}</p>
+
+            @if (count($comparableErrors))
+                <div role="alert" class="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200 dark:border-red-900">
+                    @foreach ($comparableErrors as $message)
+                        <p>{{ $message }}</p>
+                    @endforeach
+                </div>
+            @endif
+
+            <div class="space-y-3">
+                <template x-for="(row, i) in rows" :key="row.key">
+                    <div class="rounded-xl border border-[var(--border-hairline)] p-4">
+                        <div class="mb-3 flex items-center justify-between">
+                            <p class="text-xs font-semibold text-[var(--text-primary)]">{{ __('Comparable') }} <span x-text="i + 1"></span></p>
+                            <button type="button" x-show="rows.length > min" x-on:click="remove(i)" class="text-xs underline underline-offset-2 text-[var(--text-muted)]">{{ __('Quitar') }}</button>
+                        </div>
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                            <div class="sm:col-span-5">
+                                <label x-bind:for="'comparable-address-' + row.key" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Dirección del comparable') }}</label>
+                                <input type="text" maxlength="255" x-bind:id="'comparable-address-' + row.key" x-bind:name="'comparables[' + i + '][address]'" x-model="row.address"
+                                       placeholder="{{ __('Ej. 1068 Chatsworth St N, Saint Paul, MN 55103') }}" autocomplete="off"
+                                       class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label x-bind:for="'comparable-price-' + row.key" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Precio de venta (USD)') }}</label>
+                                <input type="number" step="0.01" min="0" x-bind:id="'comparable-price-' + row.key" x-bind:name="'comparables[' + i + '][sale_price]'" x-model="row.sale_price"
+                                       class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular-nums">
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label x-bind:for="'comparable-url-' + row.key" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Enlace del anuncio (opcional)') }}</label>
+                                <input type="url" maxlength="500" x-bind:id="'comparable-url-' + row.key" x-bind:name="'comparables[' + i + '][source_url]'" x-model="row.source_url"
+                                       placeholder="https://www.zillow.com/..." class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm">
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <x-ui.button type="button" variant="secondary" x-on:click="add()" x-bind:disabled="rows.length >= max">{{ __('Añadir comparable') }}</x-ui.button>
+                <p class="text-xs text-[var(--text-muted)]">{{ __('Máximo 10 comparables.') }}</p>
+            </div>
+        </x-ui.card>
+        </div>
+    @endif
+
+    <!-- Tipo de propiedad y valoración por renta -->
+    <div x-data="rentValuation(@js($rentConfig))">
+    <x-ui.card id="property-rent" class="scroll-mt-24">
+        <h2 class="text-sm font-semibold text-[var(--text-primary)] mb-1">{{ __('Tipo de propiedad y rentas') }}</h2>
+        <p class="text-xs text-[var(--text-muted)] mb-5">{{ __('Las unidades se asignan automáticamente según el tipo de propiedad. El factor de valoración es fijo en 0.015.') }}</p>
+
+        @if (count($rentUnitErrors))
+            <div role="alert" class="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-200 dark:border-red-900">
+                @foreach ($rentUnitErrors as $message)
+                    <p>{{ $message }}</p>
+                @endforeach
+            </div>
+        @endif
+
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div class="min-w-0">
+                <label for="property-type" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Tipo de propiedad') }}</label>
+                <select id="property-type" name="property_type" x-model="type" class="ui-input w-full rounded-lg px-3 py-2.5 text-sm">
+                    <option value="">{{ __('Sin definir') }}</option>
+                    <option value="single_family">{{ __('Single Family (1 unidad)') }}</option>
+                    <option value="duplex">{{ __('Duplex (2 unidades)') }}</option>
+                    <option value="triplex">{{ __('Triplex (3 unidades)') }}</option>
+                    <option value="fourplex">{{ __('Fourplex (4 unidades)') }}</option>
+                    <option value="multifamily">{{ __('Multifamily (5 o más unidades)') }}</option>
+                </select>
+            </div>
+            <input type="hidden" name="units_count" x-bind:value="units">
+            <template x-if="type === 'multifamily'">
+                <div>
+                    <label for="property-units_count" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Número de unidades') }}</label>
+                    <input id="property-units_count" type="number" min="5" max="100" step="1" x-model.number="units"
+                           class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular-nums">
+                </div>
+            </template>
+            <div class="min-w-0">
+                <label for="property-rent_mode" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('¿Todas las unidades tienen la misma renta?') }}</label>
+                <select id="property-rent_mode" name="rent_mode" x-model="mode" class="ui-input w-full rounded-lg px-3 py-2.5 text-sm">
+                    <option value="equal">{{ __('Sí, renta igual') }}</option>
+                    <option value="different">{{ __('No, renta distinta por unidad') }}</option>
+                </select>
+            </div>
+            <input type="hidden" name="rent_factor" value="0.015">
+        </div>
+
+        <div class="mt-5 sm:max-w-md" x-show="mode === 'equal'">
+            <label for="property-rent_equal" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Renta mensual por unidad (USD)') }}</label>
+            <input id="property-rent_equal" type="number" step="0.01" min="0" name="rent_equal" x-model="equal"
+                   class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular-nums sm:max-w-xs">
+        </div>
+
+        <template x-if="mode === 'different'">
+            <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <template x-for="n in unitCount" :key="n">
+                    <div>
+                        <label x-bind:for="'rent-unit-' + n" class="block text-xs font-semibold text-[var(--text-primary)] mb-1.5">{{ __('Renta de la unidad') }} <span x-text="n"></span></label>
+                        <input type="number" step="0.01" min="0" x-bind:id="'rent-unit-' + n" x-bind:name="'rent_units[' + (n - 1) + ']'" x-model="rents[n - 1]"
+                               class="ui-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular-nums">
+                    </div>
+                </template>
+            </div>
+        </template>
+
+        <dl class="mt-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4 sm:grid-cols-2 sm:gap-5" aria-live="polite">
+            <div>
+                <dt class="text-xs text-[var(--text-muted)]">{{ __('Renta mensual total') }}</dt>
+                <dd class="mt-1 text-lg font-bold tabular-nums" x-text="type === '' ? '—' : money(total)"></dd>
+            </div>
+            <div>
+                <dt class="text-xs text-[var(--text-muted)]">{{ __('Valor por renta (total ÷ factor)') }}</dt>
+                <dd class="mt-1 text-lg font-bold tabular-nums text-[var(--accent-emerald)]" x-text="value === null ? '—' : money(value)"></dd>
+            </div>
+            <p class="text-xs text-[var(--text-muted)] sm:col-span-2">{{ __('Referencia de cálculo; no equivale a una tasación.') }}</p>
+        </dl>
+    </x-ui.card>
+    </div>
 
     <div id="property-review" class="scroll-mt-24 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-card)] p-4">
         <p class="text-xs text-[var(--text-muted)]">{{ __('Revisa ubicación, cifras y características. Los campos con * son obligatorios.') }}</p>
@@ -796,6 +969,89 @@ function addressGate(config) {
                 event.preventDefault();
                 first.focus();
             }
+        },
+    };
+}
+
+function comparablesEntry(config) {
+    let counter = 0;
+    const withKey = (row) => ({ key: ++counter, address: row.address || '', sale_price: row.sale_price || '', source_url: row.source_url || '' });
+    const initial = (config.rows && config.rows.length ? config.rows : [{}, {}, {}]).map(withKey);
+    while (initial.length < config.min) initial.push(withKey({}));
+    return {
+        rows: initial,
+        rate: config.rate,
+        min: config.min,
+        max: config.max,
+        init() {},
+        add() {
+            if (this.rows.length < this.max) this.rows.push(withKey({}));
+        },
+        remove(index) {
+            if (this.rows.length > this.min) this.rows.splice(index, 1);
+        },
+        get prices() {
+            return this.rows.map((row) => parseFloat(row.sale_price)).filter((value) => isFinite(value) && value > 0);
+        },
+        get arv() {
+            const prices = this.prices;
+            if (prices.length < this.min) return null;
+            return Math.round((prices.reduce((sum, value) => sum + value, 0) / prices.length) * 100) / 100;
+        },
+        get investorPurchaseValue() {
+            return this.arv === null ? null : Math.round(this.arv * this.rate * 100) / 100;
+        },
+        money(value) {
+            return '$' + value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
+    };
+}
+
+function rentValuation(config) {
+    return {
+        type: config.type || '',
+        units: config.units || 1,
+        mode: config.mode || 'equal',
+        factor: config.factor || '0.015',
+        equal: config.equal || '',
+        rents: Array.isArray(config.rents) ? config.rents.slice() : [],
+        types: config.types || {},
+        init() {
+            this.$watch('type', () => this.onTypeChange());
+            this.$watch('units', () => this.syncRents());
+            this.$watch('mode', () => this.syncRents());
+            this.syncRents();
+        },
+        get unitCount() {
+            const count = parseInt(this.units, 10);
+            return Math.min(100, Math.max(1, isFinite(count) ? count : 1));
+        },
+        onTypeChange() {
+            const fixed = this.types[this.type];
+            if (Number.isInteger(fixed)) {
+                this.units = fixed;
+            } else if (this.type === 'multifamily' && this.units < 5) {
+                this.units = 5;
+            }
+            this.syncRents();
+        },
+        syncRents() {
+            const count = this.unitCount;
+            while (this.rents.length < count) this.rents.push('');
+            if (this.rents.length > count) this.rents.splice(count);
+        },
+        get total() {
+            if (this.mode === 'equal') {
+                return (parseFloat(this.equal) || 0) * this.unitCount;
+            }
+            return this.rents.slice(0, this.unitCount).reduce((sum, value) => sum + (parseFloat(value) || 0), 0);
+        },
+        get value() {
+            const factor = parseFloat(this.factor);
+            return this.type !== '' && factor > 0 && this.total > 0 ? Math.round((this.total / factor) * 100) / 100 : null;
+        },
+        money(value) {
+            return '$' + value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         },
     };
 }

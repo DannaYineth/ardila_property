@@ -4,10 +4,13 @@ namespace App\Http\Requests\Property;
 
 use App\Models\Property;
 use App\Rules\UniquePropertyAddress;
+use App\Http\Requests\Property\Concerns\ValidatesValuationInput;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePropertyRequest extends FormRequest
 {
+    use ValidatesValuationInput;
+
     public function authorize(): bool
     {
         return $this->user()?->is_active ?? false;
@@ -23,13 +26,14 @@ class UpdatePropertyRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->valuationRules(),
             'version' => ['required', 'integer', 'min:1'],
             'address' => ['required', 'string', 'max:255', new UniquePropertyAddress($this->currentPropertyId())],
             'listing_price' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
-            'offer_price' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
             'arv' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
             'annual_taxes' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
             'debt_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999.99'],
+            'repair_cost_thousands' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
             'area_value' => ['nullable', 'numeric', 'min:1', 'max:100000'],
             'area_unit' => ['required', 'in:sqft,sqm'],
             'bedrooms' => ['nullable', 'integer', 'min:0', 'max:30'],
